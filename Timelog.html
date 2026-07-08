@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>TimeLog</title>
+<meta name="theme-color" content="#0E1013" />
+<meta name="description" content="Daily time tracking — log activities, see where your hours go." />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="favicon.png" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="TimeLog" />
+<style>
+  :root{
+    --bg:#F3F5F8; --surface:#FFFFFF; --surface2:#F7F8FA; --surface3:#ECEFF3;
+    --border:#D7DCE3; --text1:#171A20; --text2:#5F6773; --text3:#818A97;
+    --wasted:#F0553F; --utilized:#4C7EFF; --neutral:#E3B341;
+    --font-display: Arial, sans-serif;
+    --font-body: Arial, sans-serif;
+    --font-mono: Arial, sans-serif;
+    --shadow:0 30px 60px rgba(23,26,32,0.16);
+    --overlay:rgba(20,24,31,0.42);
+    --soft-line:rgba(23,26,32,0.08);
+  }
+  :root[data-theme="dark"]{
+    --bg:#0E1013; --surface:#171A20; --surface2:#1F232B; --surface3:#262B34;
+    --border:#2B303A; --text1:#F1F2F4; --text2:#9BA1AC; --text3:#6B7280;
+    --shadow:0 30px 60px rgba(0,0,0,0.55);
+    --overlay:rgba(6,7,9,0.62);
+    --soft-line:rgba(255,255,255,0.06);
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; font-family:Arial, sans-serif; }
+  html,body{ height:100%; }
+  body{
+    margin:0; background:var(--bg); color:var(--text1); font-family:var(--font-body);
+    display:flex; justify-content:center; align-items:flex-start;
+    padding: env(safe-area-inset-top,16px) 10px 16px;
+    min-height:100vh;
+  }
+  #phone{
+    position:relative; width:100%; max-width:430px;
+    height:min(900px, 96vh);
+    background:var(--surface); border:1px solid var(--border); border-radius:28px;
+    display:flex; flex-direction:column; overflow:hidden;
+    box-shadow:var(--shadow);
+  }
+  #topbar{
+    padding:16px 18px 12px; display:flex; align-items:baseline; justify-content:space-between;
+    border-bottom:1px solid var(--border); flex-shrink:0; background:var(--surface);
+  }
+  .brand{ font-family:var(--font-display); font-size:19px; font-weight:700; letter-spacing:0.2px; }
+  .brand-sub{ font-family:var(--font-mono); font-size:10px; color:var(--text3); text-transform:uppercase; letter-spacing:1px; }
+
+  #page{ flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:14px 16px 90px; }
+  #page::-webkit-scrollbar{ display:none; }
+
+  .section-row{ display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .section-label{ font-family:var(--font-mono); font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--text3); }
+
+  .segmented{ display:flex; background:var(--surface2); border-radius:12px; padding:3px; border:1px solid var(--border); }
+  .seg-wrap{ margin-bottom:18px; }
+  .seg-btn{ flex:1; padding:7px 8px; border-radius:9px; border:none; background:transparent; color:var(--text2);
+    font-family:var(--font-body); font-size:11px; font-weight:500; cursor:pointer; white-space:nowrap; }
+  .seg-btn.seg-active{ background:var(--surface3); color:var(--text1); font-weight:700; box-shadow:0 0 0 1px var(--border) inset; }
+
+  .chip-row{ display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:18px; scroll-behavior:smooth; }
+  .chip-row::-webkit-scrollbar{ display:none; }
+  .chip{ flex:0 0 auto; width:54px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px;
+    padding:10px 0; border-radius:14px; border:1px solid var(--border); background:var(--surface2); cursor:pointer; }
+  .chip.chip-active{ border-color:var(--neutral); background:var(--surface3); }
+  .chip-weekday{ font-family:var(--font-mono); font-size:9px; color:var(--text3); text-transform:uppercase; letter-spacing:0.5px; }
+  .chip.chip-active .chip-weekday{ color:var(--neutral); }
+  .chip-daynum{ font-family:var(--font-display); font-size:17px; font-weight:600; color:var(--text2); }
+  .chip.chip-active .chip-daynum{ color:var(--text1); }
+  .chip-dots{ display:flex; gap:2px; height:5px; }
+  .dot{ width:5px; height:5px; border-radius:50%; display:inline-block; }
+
+  .day-header{ display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  .day-title{ font-family:var(--font-display); font-size:16px; font-weight:600; }
+
+  .btn-primary{ display:flex; align-items:center; gap:6px; background:var(--neutral); color:#1A1610; border:none;
+    border-radius:10px; padding:8px 12px; font-size:12px; font-weight:700; cursor:pointer; font-family:var(--font-body); }
+  .btn-secondary{ background:var(--surface2); border:1px solid var(--border); color:var(--text2); }
+  .btn-danger{ background:var(--wasted); border:none; color:#fff; font-weight:700; }
+  .btn-outline-danger{ border:1px solid var(--wasted); background:rgba(240,85,63,0.14); color:var(--wasted); }
+  .btn-secondary, .btn-danger, .btn-outline-danger{
+    display:flex; align-items:center; justify-content:center; gap:6px; border-radius:12px; padding:11px 16px;
+    font-size:13px; cursor:pointer; font-family:var(--font-body);
+  }
+  .flex1{ flex:1; }
+
+  .timeline{ display:flex; border:1px solid var(--border); border-radius:16px; overflow:hidden; background:var(--surface2); margin-bottom:18px; }
+  .gutter{ width:50px; flex-shrink:0; border-right:1px solid var(--border); position:relative; }
+  .gutter-label{ position:absolute; right:8px; font-family:var(--font-mono); font-size:9px; color:var(--text3); white-space:nowrap; }
+  .grid{ position:relative; flex:1; cursor:copy; }
+  .gridline{ position:absolute; left:0; right:0; }
+  .gridline-hour{ border-top:1px solid var(--border); }
+  .gridline-half{ border-top:1px dashed var(--soft-line); }
+  .block{ position:absolute; border-radius:8px; padding:4px 8px; cursor:pointer; overflow:hidden; }
+  .block-title{ font-size:11px; font-weight:600; color:var(--text1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .block-time{ font-size:9px; color:var(--text2); font-family:var(--font-mono); margin-top:2px; }
+
+  .sumgrid{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:20px; }
+  .sumcard{ background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:10px 8px; text-align:center; }
+  .sumdot{ width:8px; height:8px; border-radius:50%; margin:0 auto 6px; display:block; }
+  .sumval{ font-family:var(--font-mono); font-size:16px; font-weight:700; }
+  .sumlabel{ font-size:10px; color:var(--text2); margin-top:2px; }
+
+  .loglist{ display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+  .empty{ padding:24px 12px; text-align:center; color:var(--text3); font-size:12px; border:1px dashed var(--border); border-radius:12px; }
+  .logitem{ display:flex; align-items:center; gap:10px; background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:10px 12px; }
+  .logbar{ width:4px; align-self:stretch; border-radius:4px; }
+  .logmain{ flex:1; min-width:0; cursor:pointer; }
+  .logname{ font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .logmeta{ font-size:11px; color:var(--text2); font-family:var(--font-mono); margin-top:2px; }
+  .logactions{ display:flex; gap:4px; align-items:center; flex-shrink:0; }
+  .iconbtn{ width:26px; height:26px; display:flex; align-items:center; justify-content:center; border-radius:8px;
+    border:1px solid var(--border); background:var(--surface3); color:var(--text2); cursor:pointer; }
+  .iconbtn.danger{ border-color:var(--wasted); background:rgba(240,85,63,0.14); color:var(--wasted); }
+  .confirm-label{ font-size:10px; color:var(--text2); margin-right:2px; white-space:nowrap; }
+
+  #bottomnav{ display:flex; border-top:1px solid var(--border); background:var(--surface); flex-shrink:0;
+    padding-bottom:env(safe-area-inset-bottom,0); }
+  .navbtn{ flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; padding:9px 0 8px;
+    background:none; border:none; cursor:pointer; color:var(--text3); }
+  .navbtn.active{ color:var(--neutral); }
+  .navbtn span{ font-size:10px; font-weight:500; }
+  .navbtn.active span{ font-weight:700; }
+  .navbtn:active{ transform:scale(0.94); }
+
+  .modal-overlay{ position:absolute; inset:0; background:var(--overlay); display:flex; align-items:flex-end; z-index:50;
+    animation:tlFade .18s ease-out; }
+  .modal-sheet{ width:100%; max-height:90%; overflow-y:auto; background:var(--surface); border:1px solid var(--border);
+    border-bottom:none; border-top-left-radius:22px; border-top-right-radius:22px; animation:tlSlideUp .22s ease-out; }
+  @keyframes tlFade{ from{opacity:0;} to{opacity:1;} }
+  @keyframes tlSlideUp{ from{ transform:translateY(26px); opacity:0; } to{ transform:translateY(0); opacity:1; } }
+  .sheet-handle{ width:36px; height:4px; border-radius:4px; background:var(--border); margin:10px auto 0; }
+  .form-header{ display:flex; align-items:center; justify-content:space-between; padding:14px 18px 4px; }
+  .form-title{ font-family:var(--font-display); font-size:17px; font-weight:600; }
+  .field-label{ display:block; font-size:10px; text-transform:uppercase; letter-spacing:0.6px; color:var(--text3);
+    font-family:var(--font-mono); margin:14px 18px 6px; }
+  .field-input{ width:calc(100% - 36px); margin:0 18px; display:block; background:var(--surface2); border:1px solid var(--border);
+    border-radius:10px; padding:10px 12px; color:var(--text1); font-family:var(--font-body); font-size:13px; outline:none; }
+  select.field-input{ -webkit-appearance:none; appearance:none; }
+  .field-row{ display:flex; gap:10px; padding:0 18px; margin-top:0; }
+  .field-row .field-col{ flex:1; }
+  .field-row .field-input{ width:100%; margin:0; }
+  .duration-hint{ margin:8px 18px 0; font-size:11px; color:var(--text3); font-family:var(--font-mono); }
+  .cat-row{ display:flex; gap:8px; padding:0 18px; }
+  .catbtn{ flex:1; display:flex; flex-direction:column; align-items:center; gap:6px; padding:10px 6px;
+    border-radius:12px; cursor:pointer; border:1px solid var(--border); background:var(--surface2); color:var(--text2); }
+  .catbtn-active{ color:var(--text1); font-weight:600; }
+  .catdot{ width:14px; height:14px; border-radius:50%; }
+  .form-error{ margin:10px 18px 0; font-size:11px; color:var(--wasted); }
+  .form-footer{ display:flex; gap:10px; padding:20px 18px 22px; }
+  .delete-confirm-box{ margin:20px 18px 22px; padding:12px; border-radius:12px; border:1px solid var(--wasted); background:rgba(240,85,63,0.12); }
+  .delete-confirm-text{ font-size:12px; margin-bottom:10px; }
+  .delete-confirm-actions{ display:flex; gap:8px; }
+  .delete-confirm-actions button{ flex:1; }
+
+  .statgrid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:18px; margin-bottom:20px; }
+  .statcard{ background:var(--surface2); border:1px solid var(--border); border-radius:14px; padding:14px; }
+  .statcard-top{ display:flex; align-items:center; gap:6px; margin-bottom:8px; }
+  .statcard-label{ font-size:10px; text-transform:uppercase; letter-spacing:0.6px; color:var(--text3); font-family:var(--font-mono); }
+  .statcard-val{ font-family:var(--font-display); font-size:22px; font-weight:700; }
+  .statcard-sub{ font-size:9px; color:var(--text3); margin-top:4px; }
+
+  .chartcard{ background:var(--surface2); border:1px solid var(--border); border-radius:16px; padding:14px 14px 10px; margin-bottom:16px; }
+  .chartcard-title{ font-family:var(--font-display); font-size:14px; font-weight:600; margin-bottom:10px; }
+  .chart-svg{ width:100%; display:block; }
+  .chart-hit{ cursor:pointer; }
+  .pie-slice{ transition:opacity .15s ease; }
+  .axis-label{ fill:var(--text3); font-size:7px; font-family:var(--font-mono); }
+  .hbar-label{ fill:var(--text2); font-size:8px; }
+  .gridline-svg{ stroke:var(--border); stroke-width:0.6; }
+  .empty-chart{ padding:30px 10px; text-align:center; color:var(--text3); font-size:12px; }
+
+  .donut-row{ display:flex; align-items:center; gap:14px; }
+  .donut-wrap{ width:52%; flex-shrink:0; }
+  .donut-svg{ width:100%; height:auto; }
+  .legend-col{ flex:1; display:flex; flex-direction:column; gap:9px; }
+  .legend-row{ display:flex; align-items:center; gap:8px; cursor:pointer; }
+  .legend-row.legend-dim{ opacity:0.45; }
+  .legend-name{ font-size:12px; color:var(--text2); flex:1; }
+  .legend-pct{ font-size:12px; font-family:var(--font-mono); font-weight:600; }
+
+  #tooltip{ position:absolute; transform:translate(-50%,-100%); background:var(--surface3); border:1px solid var(--border);
+    border-radius:9px; padding:7px 10px; font-size:11px; color:var(--text1); max-width:210px; text-align:center;
+    box-shadow:0 8px 20px rgba(0,0,0,0.5); z-index:80; pointer-events:none; }
+  #tooltip.hidden{ display:none; }
+
+  .theme-control{ display:flex; align-items:center; gap:8px; }
+  .theme-label{ font-size:10px; color:var(--text3); font-weight:700; text-transform:uppercase; letter-spacing:.6px; }
+  .theme-switch{ position:relative; width:44px; height:24px; display:inline-block; flex-shrink:0; }
+  .theme-switch input{ opacity:0; width:0; height:0; position:absolute; }
+  .theme-slider{
+    position:absolute; inset:0; cursor:pointer; border-radius:999px;
+    background:var(--surface3); border:1px solid var(--border); transition:.2s ease;
+  }
+  .theme-slider::before{
+    content:""; position:absolute; width:18px; height:18px; left:2px; top:2px;
+    border-radius:50%; background:var(--text1); transition:.2s ease;
+  }
+  .theme-switch input:checked + .theme-slider{ background:var(--neutral); border-color:var(--neutral); }
+  .theme-switch input:checked + .theme-slider::before{ transform:translateX(20px); background:#171A20; }
+  .theme-switch input:focus-visible + .theme-slider{ outline:2px solid var(--utilized); outline-offset:2px; }
+
+
+  #periodSeg .seg-btn{ padding-left:5px; padding-right:5px; font-size:10px; }
+
+  #visibleDaysSeg .seg-btn{ min-width:42px; padding-left:7px; padding-right:7px; }
+
+  /* Smooth gradient-like theme transition */
+  html{
+    background:var(--bg);
+    transition:background-color .65s ease;
+  }
+  body, #phone, #topbar, #bottomnav, #page,
+  .segmented, .seg-btn, .chip, .timeline, .gutter, .grid,
+  .sumcard, .logitem, .iconbtn, .modal-sheet, .field-input,
+  .catbtn, .statcard, .chartcard, #tooltip{
+    transition:
+      background-color .65s ease,
+      color .65s ease,
+      border-color .65s ease,
+      box-shadow .65s ease,
+      fill .65s ease,
+      stroke .65s ease;
+  }
+
+  #phone::after{
+    content:"";
+    position:absolute;
+    inset:0;
+    z-index:120;
+    pointer-events:none;
+    opacity:0;
+    background:linear-gradient(
+      115deg,
+      rgba(255,255,255,0) 0%,
+      rgba(255,255,255,.20) 38%,
+      rgba(227,179,65,.14) 50%,
+      rgba(14,16,19,.20) 62%,
+      rgba(14,16,19,0) 100%
+    );
+    transform:translateX(-110%);
+  }
+
+  #phone.theme-wipe::after{
+    animation:themeGradientWipe .72s ease-in-out;
+  }
+
+  @keyframes themeGradientWipe{
+    0%{ transform:translateX(-110%); opacity:0; }
+    18%{ opacity:1; }
+    82%{ opacity:1; }
+    100%{ transform:translateX(110%); opacity:0; }
+  }
+
+  .theme-slider{
+    overflow:hidden;
+    background:linear-gradient(90deg, #F3F5F8 0%, #D7DCE3 48%, #262B34 52%, #0E1013 100%);
+    background-size:220% 100%;
+    background-position:left center;
+    transition:background-position .65s ease, border-color .65s ease, box-shadow .65s ease;
+  }
+
+  .theme-switch input:checked + .theme-slider{
+    background:linear-gradient(90deg, #F3F5F8 0%, #E3B341 45%, #6A5420 58%, #0E1013 100%);
+    background-size:220% 100%;
+    background-position:right center;
+    border-color:var(--neutral);
+  }
+
+  .theme-slider::before{
+    transition:transform .65s cubic-bezier(.22,.8,.22,1), background-color .65s ease, box-shadow .65s ease;
+    box-shadow:0 2px 7px rgba(0,0,0,.22);
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    html, body, #phone, #topbar, #bottomnav, #page,
+    .segmented, .seg-btn, .chip, .timeline, .gutter, .grid,
+    .sumcard, .logitem, .iconbtn, .modal-sheet, .field-input,
+    .catbtn, .statcard, .chartcard, #tooltip, .theme-slider,
+    .theme-slider::before{
+      transition-duration:.01ms !important;
+    }
+    #phone.theme-wipe::after{ animation:none !important; }
+  }
+
+
+  .day-title-row{ display:flex; align-items:center; gap:8px; }
+  .productive-badge{ font-family:var(--font-mono); font-size:10px; font-weight:700; padding:3px 8px; border-radius:999px;
+    background:rgba(76,126,255,0.14); color:var(--utilized); border:1px solid rgba(76,126,255,0.3); white-space:nowrap; }
+  .locked-banner{ display:flex; align-items:center; gap:6px; font-size:11px; color:var(--text2); background:var(--surface2);
+    border:1px dashed var(--border); border-radius:10px; padding:9px 12px; margin-bottom:14px; }
+  .btn-locked{ opacity:0.45; cursor:not-allowed; pointer-events:none; }
+
+  .log-dropdown{margin-top:2px;border:1px solid var(--border);border-radius:12px;background:var(--surface2);overflow:hidden;}
+  .log-dropdown-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:none;background:transparent;color:var(--text1);cursor:pointer;text-align:left;}
+  .log-dropdown-left{display:flex;align-items:center;gap:9px;min-width:0;}
+  .log-dropdown-title{font-size:12px;font-weight:700;}
+  .log-dropdown-count{min-width:22px;height:22px;padding:0 7px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:var(--surface3);border:1px solid var(--border);color:var(--text2);font-size:10px;font-weight:700;}
+  .log-dropdown-chevron{width:18px;height:18px;flex-shrink:0;color:var(--text2);transition:transform .28s ease,color .65s ease;}
+  .log-dropdown.open .log-dropdown-chevron{transform:rotate(180deg);}
+  .log-dropdown-content{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .32s ease,opacity .24s ease;}
+  .log-dropdown.open .log-dropdown-content{grid-template-rows:1fr;opacity:1;}
+  .log-dropdown-inner{min-height:0;overflow:hidden;}
+  .log-dropdown .loglist{margin:0;padding:0 10px 10px;}
+
+
+  .custom-range-panel{
+    display:none;
+    margin:-8px 0 18px;
+    padding:12px;
+    background:var(--surface2);
+    border:1px solid var(--border);
+    border-radius:14px;
+  }
+  .custom-range-panel.visible{ display:block; }
+  .custom-range-row{ display:flex; gap:10px; }
+  .custom-range-field{ flex:1; min-width:0; }
+  .custom-range-label{
+    display:block;
+    margin:0 0 6px;
+    font-size:9px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:.6px;
+    color:var(--text3);
+  }
+  .custom-date-input{
+    width:100%;
+    min-width:0;
+    padding:9px 10px;
+    border-radius:10px;
+    border:1px solid var(--border);
+    background:var(--surface3);
+    color:var(--text1);
+    outline:none;
+    font-size:11px;
+  }
+  .custom-date-input:focus{ border-color:var(--neutral); }
+  .custom-date-input::-webkit-calendar-picker-indicator{ cursor:pointer; opacity:.75; }
+  :root[data-theme="dark"] .custom-date-input::-webkit-calendar-picker-indicator{ filter:invert(1); }
+  .custom-range-error{
+    margin-top:8px;
+    font-size:10px;
+    color:var(--wasted);
+  }
+  .custom-range-hint{
+    margin-top:8px;
+    font-size:10px;
+    color:var(--text3);
+  }
+
+</style>
+
+<style>
+html,body{width:100%!important;height:100%!important;min-height:100%!important;}
+body{padding:0!important;display:block!important;background:var(--bg)!important;}
+#phone{
+  width:100%!important;max-width:none!important;height:100dvh!important;
+  min-height:100%!important;border:none!important;border-radius:0!important;
+  box-shadow:none!important;
+}
+</style>
+
+
+<style id="timeforge-scroll-fix">
+html,body{width:100%!important;height:100%!important;min-height:0!important;overflow:hidden!important;}
+body{padding:0!important;display:block!important;}
+#phone{width:100%!important;max-width:none!important;height:calc(100% - 56px)!important;min-height:0!important;border:none!important;border-radius:0!important;box-shadow:none!important;overflow:hidden!important;}
+#page{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain;touch-action:pan-y;}
+.modal-sheet{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;}
+</style>
+<link rel="stylesheet" href="shared/timeforge-shell.css">
+<style id="timeforge-shell-offset">
+  #phone{
+    height:calc(100dvh - 56px) !important;
+    margin-top:56px !important;
+  }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="shared/supabase-client.js"></script>
+<script src="shared/timeforge-shell.js"></script>
+<script>
+window.__tfBoot = (async function(){
+  try{
+    if(window.TFAuth && TFAuth.isConfigured()){
+      var session = await TFAuth.requireAuth();
+      if(!session) return false;
+      await TFAuth.pullTimelogData();
+    }
+  }catch(err){
+    console.error("TimeForge cloud sync bootstrap failed", err);
+  }
+  return true;
+})();
+</script>
+</head>
+<body>
+
+<div id="phone">
+  <div id="topbar"></div>
+  <div id="page"></div>
+  <div id="bottomnav"></div>
+  <div id="modalRoot"></div>
+  <div id="tooltip" class="hidden"></div>
+</div>
+
+<script>
+/* ============================== CONSTANTS ============================== */
+var COLORS = { bg:"#0E1013", surface:"#171A20", surface2:"#1F232B", surface3:"#262B34",
+  border:"#2B303A", text1:"#F1F2F4", text2:"#9BA1AC", text3:"#6B7280",
+  wasted:"#F0553F", utilized:"#4C7EFF", neutral:"#E3B341" };
+
+var CATEGORY = {
+  wasted:   { key:"wasted",   label:"Wasted",   color:COLORS.wasted },
+  utilized: { key:"utilized", label:"Utilized", color:COLORS.utilized },
+  neutral:  { key:"neutral",  label:"Neutral",  color:COLORS.neutral }
+};
+
+var DAY_START = 4*60 + 30;   // 4:30 AM
+var DAY_END = 22*60;          // 10:00 PM
+var SLOT_MIN = 30;
+var SLOT_H = 34;             // px per 30-min row
+
+function buildTimeMarkers(){
+  var arr=[]; for(var t=DAY_START; t<=DAY_END; t+=SLOT_MIN) arr.push(t); return arr;
+}
+var TIME_MARKERS = buildTimeMarkers();
+var GRID_HEIGHT = (TIME_MARKERS.length-1)*SLOT_H;
+
+var STORAGE_KEY = "timelog:logs:fresh:v1";
+
+var ICONS = {
+  clock:  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>',
+  bar:    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M12 20V4M20 20v-7"/></svg>',
+  plus:   '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M12 5v14M5 12h14"/></svg>',
+  x:      '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  trash:  '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  pencil: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>',
+  check:  '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 13l4 4L19 7"/></svg>',
+  lock:   '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>'
+};
+
+
+var THEME_STORAGE_KEY = "timelog:theme:v1";
+
+function getInitialTheme(){
+  try{
+    var saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if(saved==="dark" || saved==="light") return saved;
+  }catch(e){}
+  return "dark";
+}
+
+function applyTheme(theme){
+  document.documentElement.setAttribute("data-theme", theme);
+  document.querySelector('meta[name="theme-color"]').setAttribute(
+    "content", theme==="dark" ? "#0E1013" : "#F3F5F8"
+  );
+  if(theme==="dark"){
+    COLORS.bg="#0E1013"; COLORS.surface="#171A20"; COLORS.surface2="#1F232B"; COLORS.surface3="#262B34";
+    COLORS.border="#2B303A"; COLORS.text1="#F1F2F4"; COLORS.text2="#9BA1AC"; COLORS.text3="#6B7280";
+  }else{
+    COLORS.bg="#F3F5F8"; COLORS.surface="#FFFFFF"; COLORS.surface2="#F7F8FA"; COLORS.surface3="#ECEFF3";
+    COLORS.border="#D7DCE3"; COLORS.text1="#171A20"; COLORS.text2="#5F6773"; COLORS.text3="#818A97";
+  }
+}
+
+function setTheme(theme){
+  var phone = document.getElementById("phone");
+
+  if(phone){
+    phone.classList.remove("theme-wipe");
+    void phone.offsetWidth;
+    phone.classList.add("theme-wipe");
+  }
+
+  state.theme = theme;
+
+  requestAnimationFrame(function(){
+    applyTheme(theme);
+    try{ localStorage.setItem(THEME_STORAGE_KEY, theme); }catch(e){}
+    if(window.TFAuth) TFAuth.pushTimelogTheme(theme);
+    renderTopbar();
+  });
+
+  if(phone){
+    window.setTimeout(function(){
+      phone.classList.remove("theme-wipe");
+    }, 760);
+  }
+}
+
+/* =============================== HELPERS ================================ */
+function pad(n){ return n.toString().padStart(2,"0"); }
+function dateKey(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+function addDays(d,n){ var nd=new Date(d); nd.setDate(nd.getDate()+n); return nd; }
+function dateFromKey(k){ var p=k.split("-").map(Number); return new Date(p[0],p[1]-1,p[2]); }
+function todayKey(){ return dateKey(new Date()); }
+function lastNDateKeys(n,endKey){
+  var end=dateFromKey(endKey); var arr=[];
+  for(var i=n-1;i>=0;i--){ arr.push(dateKey(addDays(end,-i))); }
+  return arr;
+}
+function allLoggedDateKeys(){
+  var loggedDates = Object.keys(state.logsByDate).sort();
+  if(loggedDates.length===0) return [todayKey()];
+
+  var first = dateFromKey(loggedDates[0]);
+  var end = dateFromKey(todayKey());
+  var arr = [];
+  var cur = first;
+
+  while(dateKey(cur)<=dateKey(end)){
+    arr.push(dateKey(cur));
+    cur = addDays(cur,1);
+  }
+  return arr;
+}
+function minutesToLabel(mins){
+  var h=Math.floor(mins/60), m=mins%60;
+  var ampm = h>=12 ? "PM":"AM"; var h12=h%12; if(h12===0) h12=12;
+  return h12+":"+pad(m)+" "+ampm;
+}
+function durationLabel(mins){
+  var h=Math.floor(mins/60), m=mins%60;
+  if(h===0) return m+"m";
+  if(m===0) return h+"h";
+  return h+"h "+m+"m";
+}
+function formatFullDate(k){
+  var d=dateFromKey(k);
+  return d.toLocaleDateString("en-US",{weekday:"long", month:"long", day:"numeric", year:"numeric"});
+}
+function shortLabel(k){
+  var d=dateFromKey(k);
+  return d.toLocaleDateString("en-US",{month:"short", day:"numeric"});
+}
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, function(s){
+    return ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[s];
+  });
+}
+function escapeAttr(str){ return String(str).replace(/&/g,"&amp;").replace(/"/g,"&quot;"); }
+function truncate(s,n){ return s.length>n ? s.slice(0,n-1)+"\u2026" : s; }
+function hexToRgba(hex, alpha){
+  var h = hex.replace("#","");
+  var r=parseInt(h.substring(0,2),16), g=parseInt(h.substring(2,4),16), b=parseInt(h.substring(4,6),16);
+  return "rgba("+r+","+g+","+b+","+alpha+")";
+}
+
+function assignLanes(entries){
+  var sorted = entries.slice().sort(function(a,b){ return a.start-b.start || a.end-b.end; });
+  var laneEnd=[]; var out=[];
+  sorted.forEach(function(e){
+    var idx=-1;
+    for(var i=0;i<laneEnd.length;i++){ if(laneEnd[i]<=e.start){ idx=i; break; } }
+    if(idx===-1){ idx=laneEnd.length; laneEnd.push(e.end); } else { laneEnd[idx]=e.end; }
+    var copy={}; for(var k in e) copy[k]=e[k];
+    copy.lane=idx; out.push(copy);
+  });
+  var maxLanes = laneEnd.length||1;
+  out.forEach(function(e){ e.maxLanes=maxLanes; });
+  return out;
+}
+
+/* =============================== SEED DATA =============================== */
+var SEED_ACTIVITIES = [
+  {name:"Sleep", category:"neutral"},
+  {name:"Morning routine", category:"neutral"},
+  {name:"Deep work \u2014 coding", category:"utilized"},
+  {name:"Team meeting", category:"utilized"},
+  {name:"Social media scrolling", category:"wasted"},
+  {name:"Lunch break", category:"neutral"},
+  {name:"Gym workout", category:"utilized"},
+  {name:"Reading", category:"utilized"},
+  {name:"Watching TV", category:"wasted"},
+  {name:"Commute", category:"neutral"}
+];
+function makeSeedDay(dKey, dayIdx){
+  var entries=[];
+  var cursor = DAY_START + ((dayIdx*37)%4)*SLOT_MIN;
+  var count = 4 + (dayIdx%3);
+  for(var i=0;i<count;i++){
+    if(cursor>=DAY_END) break;
+    var act = SEED_ACTIVITIES[(dayIdx*3+i*5)%SEED_ACTIVITIES.length];
+    var lenSlots = 1 + ((dayIdx+i*2)%4);
+    var start = cursor;
+    var end = Math.min(DAY_END, start+lenSlots*SLOT_MIN);
+    entries.push({ id:"seed-"+dKey+"-"+i, name:act.name, category:act.category, start:start, end:end });
+    var gapSlots = (i%2===0) ? 1 : 2;
+    cursor = end + gapSlots*SLOT_MIN;
+  }
+  return entries;
+}
+
+/* ================================ STATE =================================== */
+var state = {
+  activeTab: "log",
+  logsByDate: {},
+  selectedDate: todayKey(),
+  visibleDays: 7,
+  period: "7",
+  customStartDate: "",
+  customEndDate: "",
+  customRangeError: "",
+  pieActive: null,
+  deleteConfirmId: null,
+  loggedEntriesOpen: false,
+  theme: getInitialTheme()
+};
+var formDraft = null;
+var chipScrollPending = true;
+
+function loadLogs(){
+  try{
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  return null;
+}
+function saveLogs(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state.logsByDate)); }catch(e){}
+  if(window.TFAuth) TFAuth.pushTimelogLogs(state.logsByDate);
+}
+function initData(){
+  var loaded = loadLogs();
+  if(loaded && Object.keys(loaded).length>0){
+    state.logsByDate = loaded;
+  } else {
+    state.logsByDate = {};
+  }
+}
+
+function upsertEntry(dKey, entry){
+  var arr = (state.logsByDate[dKey] || []).slice();
+  var next;
+  if(entry.id){
+    next = arr.map(function(e){ return e.id===entry.id ? entry : e; });
+  } else {
+    var id = "e"+Date.now()+Math.random().toString(16).slice(2);
+    entry = Object.assign({}, entry, {id:id});
+    next = arr.concat([entry]);
+  }
+  next.sort(function(a,b){ return a.start-b.start; });
+  state.logsByDate[dKey] = next;
+  saveLogs();
+}
+function deleteEntry(dKey, id){
+  var arr = state.logsByDate[dKey] || [];
+  state.logsByDate[dKey] = arr.filter(function(e){ return e.id!==id; });
+  saveLogs();
+}
+
+function openForm(mode, data){
+  formDraft = {
+    mode: mode, id: data.id, date: data.date, name: data.name || "",
+    start: data.start, end: data.end, category: data.category || "utilized",
+    error: "", confirmDelete: false
+  };
+  render();
+}
+function closeForm(){ formDraft=null; render(); }
+
+/* ============================== TOOLTIP =============================== */
+function showTooltip(el, text){
+  var tip = document.getElementById("tooltip");
+  var phone = document.getElementById("phone");
+  var rect = el.getBoundingClientRect();
+  var pr = phone.getBoundingClientRect();
+  tip.textContent = text;
+  tip.classList.remove("hidden");
+  var left = rect.left - pr.left + rect.width/2;
+  var top = rect.top - pr.top - 8;
+  left = Math.max(60, Math.min(pr.width-60, left));
+  top = Math.max(20, top);
+  tip.style.left = left+"px";
+  tip.style.top = top+"px";
+}
+function hideTooltip(){ document.getElementById("tooltip").classList.add("hidden"); }
+
+document.addEventListener("DOMContentLoaded", function(){
+  document.body.addEventListener("click", function(e){
+    var tipEl = e.target.closest ? e.target.closest("[data-tip]") : null;
+    if(tipEl){ e.stopPropagation(); showTooltip(tipEl, tipEl.getAttribute("data-tip")); return; }
+    if(!e.target.closest || !e.target.closest("#tooltip")){ hideTooltip(); }
+  }, true);
+
+  (window.__tfBoot || Promise.resolve(true)).then(function(ok){
+    if(ok === false) return;
+    applyTheme(state.theme);
+    initData();
+    render();
+
+    if("serviceWorker" in navigator){
+      navigator.serviceWorker.register("sw.js").catch(function(){});
+    }
+  }).catch(function(err){
+    console.error("TimeLog boot failed", err);
+    applyTheme(state.theme);
+    initData();
+    render();
+  });
+});
+
+/* =============================== RENDER: SHELL =============================== */
+function render(){
+  renderTopbar();
+  if(state.activeTab==="log") renderLogPage(); else renderInsightsPage();
+  renderBottomNav();
+  renderModal();
+}
+function renderTopbar(){
+  var topbar = document.getElementById("topbar");
+  topbar.innerHTML =
+    '<span class="brand">TimeLog</span>' +
+    '<div class="theme-control">' +
+      '<span class="brand-sub">'+(state.activeTab==="log"?"Daily Ledger":"Insights")+'</span>' +
+      '<span class="theme-label">Dark</span>' +
+      '<label class="theme-switch" aria-label="Toggle dark mode">' +
+        '<input type="checkbox" id="themeToggle" '+(state.theme==="dark"?"checked":"")+' />' +
+        '<span class="theme-slider"></span>' +
+      '</label>' +
+    '</div>';
+
+  document.getElementById("themeToggle").onchange = function(e){
+    setTheme(e.target.checked ? "dark" : "light");
+  };
+}
+function renderBottomNav(){
+  var el = document.getElementById("bottomnav");
+  el.innerHTML =
+    '<button class="navbtn '+(state.activeTab==="log"?"active":"")+'" id="navLog">'+ICONS.clock+'<span>Log</span></button>' +
+    '<button class="navbtn '+(state.activeTab==="insights"?"active":"")+'" id="navInsights">'+ICONS.bar+'<span>Insights</span></button>';
+  document.getElementById("navLog").onclick = function(){ state.activeTab="log"; render(); };
+  document.getElementById("navInsights").onclick = function(){ state.activeTab="insights"; render(); };
+}
+
+/* =============================== RENDER: LOG PAGE =============================== */
+function renderLogPage(){
+  var container = document.getElementById("page");
+  var dates = state.visibleDays==="all" ? allLoggedDateKeys() : lastNDateKeys(state.visibleDays, todayKey());
+  var dayEntries = (state.logsByDate[state.selectedDate] || []).slice().sort(function(a,b){ return a.start-b.start; });
+  var laned = assignLanes(dayEntries);
+  var totals = {wasted:0, utilized:0, neutral:0};
+  dayEntries.forEach(function(e){ totals[e.category] += (e.end-e.start)/60; });
+  var loggedTotal = totals.wasted+totals.utilized+totals.neutral;
+  var productivePct = loggedTotal>0 ? Math.round((totals.utilized/loggedTotal)*100) : null;
+  var isPastDay = state.selectedDate < todayKey();
+
+  var chipsHtml = dates.map(function(d){
+    var dt = dateFromKey(d);
+    var weekday = dt.toLocaleDateString("en-US",{weekday:"short"});
+    var day = dt.getDate();
+    var cats = [];
+    (state.logsByDate[d]||[]).forEach(function(e){ if(cats.indexOf(e.category)===-1) cats.push(e.category); });
+    var dotsHtml = cats.map(function(c){ return '<span class="dot" style="background:'+CATEGORY[c].color+'"></span>'; }).join("");
+    var selected = d===state.selectedDate;
+    return '<button class="chip '+(selected?"chip-active":"")+'" data-day="'+d+'">'+
+      '<span class="chip-weekday">'+weekday+'</span>'+
+      '<span class="chip-daynum">'+day+'</span>'+
+      '<span class="chip-dots">'+dotsHtml+'</span>'+
+      '</button>';
+  }).join("");
+
+  var gutterHtml = TIME_MARKERS.map(function(t,i){
+    if(t===DAY_START || t===DAY_END) return "";
+    if(t%60===0){
+      var top = i*SLOT_H - 6;
+      var lbl = minutesToLabel(t).replace(":00","");
+      return '<div class="gutter-label" style="top:'+top+'px">'+lbl+'</div>';
+    }
+    return "";
+  }).join("");
+
+  var linesHtml = TIME_MARKERS.slice(0,-1).map(function(t,i){
+    var top = i*SLOT_H;
+    var cls = t%60===0 ? "gridline-hour" : "gridline-half";
+    return '<div class="gridline '+cls+'" style="top:'+top+'px"></div>';
+  }).join("");
+
+  var blocksHtml = laned.map(function(entry){
+    var top = ((entry.start-DAY_START)/SLOT_MIN)*SLOT_H;
+    var height = Math.max(((entry.end-entry.start)/SLOT_MIN)*SLOT_H - 3, 16);
+    var widthPct = 100/entry.maxLanes;
+    var cat = CATEGORY[entry.category];
+    var showTime = height>26;
+    return '<div class="block" data-block="'+entry.id+'" style="top:'+top+'px;height:'+height+'px;'+
+      'left:calc('+(entry.lane*widthPct)+'% + 3px);width:calc('+widthPct+'% - 6px);'+
+      'background:'+hexToRgba(cat.color,0.18)+';border-left:3px solid '+cat.color+'">'+
+      '<div class="block-title">'+escapeHtml(entry.name)+'</div>'+
+      (showTime ? '<div class="block-time">'+minutesToLabel(entry.start)+'\u2013'+minutesToLabel(entry.end)+'</div>' : "")+
+      '</div>';
+  }).join("");
+
+  function sumCard(label,hours,color){
+    return '<div class="sumcard"><span class="sumdot" style="background:'+color+'"></span>'+
+      '<div class="sumval">'+hours.toFixed(1)+'h</div><div class="sumlabel">'+label+'</div></div>';
+  }
+
+  var listHtml;
+  if(dayEntries.length===0){
+    listHtml = '<div class="empty">'+(isPastDay ? "No logs were recorded for this day." : 'No logs yet for this day. Tap "Add Log" or the timeline to start tracking.')+'</div>';
+  } else {
+    listHtml = dayEntries.map(function(entry){
+      var cat = CATEGORY[entry.category];
+      var confirming = state.deleteConfirmId===entry.id;
+      var actionsHtml;
+      if(isPastDay){
+        actionsHtml = '';
+      } else if(confirming){
+        actionsHtml = '<span class="confirm-label">Delete?</span>'+
+          '<button class="iconbtn danger" data-confirmdel="'+entry.id+'">'+ICONS.check+'</button>'+
+          '<button class="iconbtn" data-canceldel="'+entry.id+'">'+ICONS.x+'</button>';
+      } else {
+        actionsHtml = '<button class="iconbtn" data-edit="'+entry.id+'">'+ICONS.pencil+'</button>'+
+          '<button class="iconbtn danger" data-askdel="'+entry.id+'">'+ICONS.trash+'</button>';
+      }
+      return '<div class="logitem">'+
+        '<div class="logbar" style="background:'+cat.color+'"></div>'+
+        '<div class="logmain" '+(isPastDay?"":'data-edit="'+entry.id+'"')+'>'+
+        '<div class="logname">'+escapeHtml(entry.name)+'</div>'+
+        '<div class="logmeta">'+minutesToLabel(entry.start)+' \u2013 '+minutesToLabel(entry.end)+' \u00b7 '+durationLabel(entry.end-entry.start)+'</div>'+
+        '</div>'+
+        '<div class="logactions">'+actionsHtml+'</div>'+
+        '</div>';
+    }).join("");
+  }
+
+  container.innerHTML =
+    '<div class="section-row"><span class="section-label">Calendar</span>'+
+      '<div class="segmented" id="visibleDaysSeg">'+
+        [{v:7,l:"7D"},{v:14,l:"14D"},{v:30,l:"30D"},{v:"all",l:"All"}].map(function(o){ return '<button class="seg-btn '+(state.visibleDays===o.v?"seg-active":"")+'" data-days="'+o.v+'">'+o.l+'</button>'; }).join("")+
+      '</div></div>'+
+    '<div class="chip-row" id="chipRow">'+chipsHtml+'</div>'+
+    (isPastDay ? '<div class="locked-banner">'+ICONS.lock+' This day is locked. Past logs can\'t be added, edited, or deleted \u2014 history stays trustworthy.</div>' : '')+
+    '<div class="day-header"><div class="day-title-row"><div class="day-title">'+formatFullDate(state.selectedDate)+'</div>'+
+      (productivePct!==null ? '<span class="productive-badge">'+productivePct+'% Productive</span>' : '')+'</div>'+
+      '<button class="btn-primary '+(isPastDay?"btn-locked":"")+'" id="addLogBtn"'+(isPastDay?" disabled":"")+'>'+ICONS.plus+' Add Log</button></div>'+
+    '<div class="timeline">'+
+      '<div class="gutter" style="height:'+GRID_HEIGHT+'px">'+gutterHtml+'</div>'+
+      '<div class="grid" id="gridArea" style="height:'+GRID_HEIGHT+'px">'+linesHtml+blocksHtml+'</div>'+
+    '</div>'+
+    '<div class="sumgrid">'+
+      sumCard("Wasted", totals.wasted, COLORS.wasted)+
+      sumCard("Utilized", totals.utilized, COLORS.utilized)+
+      sumCard("Neutral", totals.neutral, COLORS.neutral)+
+    '</div>'+
+    '<div class="log-dropdown '+(state.loggedEntriesOpen?"open":"")+'" id="loggedEntriesDropdown">'+
+      '<button class="log-dropdown-toggle" id="loggedEntriesToggle" type="button" aria-expanded="'+(state.loggedEntriesOpen?"true":"false")+'" aria-controls="loggedEntriesContent">'+
+        '<span class="log-dropdown-left"><span class="log-dropdown-title">Logged Entries</span><span class="log-dropdown-count">'+dayEntries.length+'</span></span>'+
+        '<svg class="log-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'+
+      '</button>'+
+      '<div class="log-dropdown-content" id="loggedEntriesContent"><div class="log-dropdown-inner"><div class="loglist">'+listHtml+'</div></div></div>'+
+    '</div>';
+
+  container.querySelectorAll("[data-day]").forEach(function(btn){
+    btn.onclick = function(){ state.selectedDate = btn.getAttribute("data-day"); render(); };
+  });
+  container.querySelectorAll("[data-days]").forEach(function(btn){
+    btn.onclick = function(){
+      var value = btn.getAttribute("data-days");
+      state.visibleDays = value==="all" ? "all" : Number(value);
+      chipScrollPending = true;
+      render();
+    };
+  });
+  document.getElementById("addLogBtn").onclick = function(){
+    if(isPastDay) return;
+    openForm("add", {date:state.selectedDate, start:DAY_START, end:DAY_START+SLOT_MIN, category:"utilized", name:""});
+  };
+  container.querySelectorAll("[data-block]").forEach(function(el){
+    el.onclick = function(e){
+      e.stopPropagation();
+      if(isPastDay) return;
+      var id = el.getAttribute("data-block");
+      var entry = dayEntries.filter(function(x){ return x.id===id; })[0];
+      if(entry) openForm("edit", Object.assign({}, entry, {date:state.selectedDate}));
+    };
+  });
+  var gridArea = document.getElementById("gridArea");
+  gridArea.onclick = function(e){
+    if(isPastDay) return;
+    if(e.target.closest("[data-block]")) return;
+    var rect = gridArea.getBoundingClientRect();
+    var y = e.clientY - rect.top;
+    var rowIndex = Math.floor(y/SLOT_H);
+    rowIndex = Math.max(0, Math.min(TIME_MARKERS.length-2, rowIndex));
+    var start = DAY_START + rowIndex*SLOT_MIN;
+    var end = Math.min(DAY_END, start+SLOT_MIN);
+    openForm("add", {date:state.selectedDate, start:start, end:end, category:"utilized", name:""});
+  };
+  if(isPastDay) gridArea.classList.add("btn-locked"); else gridArea.classList.remove("btn-locked");
+  container.querySelectorAll("[data-edit]").forEach(function(el){
+    el.onclick = function(){
+      if(isPastDay) return;
+      var id = el.getAttribute("data-edit");
+      var entry = dayEntries.filter(function(x){ return x.id===id; })[0];
+      if(entry) openForm("edit", Object.assign({}, entry, {date:state.selectedDate}));
+    };
+  });
+  container.querySelectorAll("[data-askdel]").forEach(function(el){
+    el.onclick = function(){ state.deleteConfirmId = el.getAttribute("data-askdel"); render(); };
+  });
+  container.querySelectorAll("[data-canceldel]").forEach(function(el){
+    el.onclick = function(){ state.deleteConfirmId = null; render(); };
+  });
+  container.querySelectorAll("[data-confirmdel]").forEach(function(el){
+    el.onclick = function(){
+      deleteEntry(state.selectedDate, el.getAttribute("data-confirmdel"));
+      state.deleteConfirmId = null; render();
+    };
+  });
+
+  var loggedEntriesToggle = document.getElementById("loggedEntriesToggle");
+  if(loggedEntriesToggle){
+    loggedEntriesToggle.onclick = function(){
+      state.loggedEntriesOpen = !state.loggedEntriesOpen;
+      var dropdown = document.getElementById("loggedEntriesDropdown");
+      if(dropdown) dropdown.classList.toggle("open", state.loggedEntriesOpen);
+      loggedEntriesToggle.setAttribute("aria-expanded", state.loggedEntriesOpen ? "true" : "false");
+    };
+  }
+
+  var chipRow = document.getElementById("chipRow");
+  if(chipRow && chipScrollPending){ chipRow.scrollLeft = chipRow.scrollWidth; chipScrollPending = false; }
+}
+
+/* =============================== RENDER: MODAL FORM =============================== */
+function renderModal(){
+  var root = document.getElementById("modalRoot");
+  if(!formDraft){ root.innerHTML = ""; return; }
+
+  var startOpts = TIME_MARKERS.slice(0,-1).map(function(t){
+    return '<option value="'+t+'"'+(t===formDraft.start?" selected":"")+'>'+minutesToLabel(t)+'</option>';
+  }).join("");
+  var endOpts = TIME_MARKERS.filter(function(t){ return t>formDraft.start; }).map(function(t){
+    return '<option value="'+t+'"'+(t===formDraft.end?" selected":"")+'>'+minutesToLabel(t)+'</option>';
+  }).join("");
+
+  var catButtons = ["wasted","utilized","neutral"].map(function(key){
+    var cat = CATEGORY[key];
+    var active = formDraft.category===key;
+    var styleExtra = active ? "border-color:"+cat.color+";background:"+hexToRgba(cat.color,0.16) : "";
+    return '<button type="button" class="catbtn '+(active?"catbtn-active":"")+'" data-cat="'+key+'" style="'+styleExtra+'">'+
+      '<span class="catdot" style="background:'+cat.color+'"></span><span>'+cat.label+'</span></button>';
+  }).join("");
+
+  var footerHtml;
+  if(formDraft.confirmDelete){
+    footerHtml =
+      '<div class="delete-confirm-box"><div class="delete-confirm-text">Delete this log entry? This can\'t be undone.</div>'+
+      '<div class="delete-confirm-actions">'+
+      '<button class="btn-secondary" id="cancelDeleteBtn">Cancel</button>'+
+      '<button class="btn-danger" id="confirmDeleteBtn">Confirm Delete</button>'+
+      '</div></div>';
+  } else {
+    footerHtml = '<div class="form-footer">'+
+      (formDraft.mode==="edit" ? '<button class="btn-outline-danger" id="deleteBtn">'+ICONS.trash+' Delete</button>' : "")+
+      '<button class="btn-primary flex1" id="saveBtn">'+(formDraft.mode==="add"?"Add Log":"Save Changes")+'</button>'+
+      '</div>';
+  }
+
+  root.innerHTML =
+    '<div class="modal-overlay" id="modalOverlay">'+
+      '<div class="modal-sheet" id="modalSheet">'+
+        '<div class="sheet-handle"></div>'+
+        '<div class="form-header"><span class="form-title">'+(formDraft.mode==="add"?"New Log Entry":"Edit Log Entry")+'</span>'+
+          '<button class="iconbtn" id="closeFormBtn">'+ICONS.x+'</button></div>'+
+        '<label class="field-label">Activity</label>'+
+        '<input type="text" id="nameInput" class="field-input" placeholder="e.g. Deep work session" value="'+escapeAttr(formDraft.name)+'" />'+
+        '<div class="field-row">'+
+          '<div class="field-col"><label class="field-label">Start</label><select id="startSelect" class="field-input">'+startOpts+'</select></div>'+
+          '<div class="field-col"><label class="field-label">End</label><select id="endSelect" class="field-input">'+endOpts+'</select></div>'+
+        '</div>'+
+        '<div class="duration-hint">Duration: '+durationLabel(formDraft.end-formDraft.start)+'</div>'+
+        '<label class="field-label" style="margin-top:14px;">Category</label>'+
+        '<div class="cat-row">'+catButtons+'</div>'+
+        (formDraft.error ? '<div class="form-error">'+escapeHtml(formDraft.error)+'</div>' : "")+
+        footerHtml+
+      '</div>'+
+    '</div>';
+
+  document.getElementById("modalOverlay").onclick = function(e){ if(e.target.id==="modalOverlay") closeForm(); };
+  document.getElementById("closeFormBtn").onclick = closeForm;
+  document.getElementById("nameInput").oninput = function(e){ formDraft.name = e.target.value; };
+  document.getElementById("startSelect").onchange = function(e){
+    var v = Number(e.target.value);
+    formDraft.start = v;
+    if(formDraft.end<=v){ formDraft.end = Math.min(DAY_END, v+SLOT_MIN); }
+    render();
+  };
+  document.getElementById("endSelect").onchange = function(e){ formDraft.end = Number(e.target.value); render(); };
+  root.querySelectorAll("[data-cat]").forEach(function(btn){
+    btn.onclick = function(){ formDraft.category = btn.getAttribute("data-cat"); render(); };
+  });
+  var saveBtn = document.getElementById("saveBtn");
+  if(saveBtn) saveBtn.onclick = function(){
+    if(!formDraft.name || !formDraft.name.trim()){ formDraft.error="Give this activity a name."; render(); return; }
+    if(formDraft.end<=formDraft.start){ formDraft.error="End time must be after start time."; render(); return; }
+    upsertEntry(formDraft.date, {id:formDraft.id, name:formDraft.name.trim(), start:formDraft.start, end:formDraft.end, category:formDraft.category});
+    formDraft = null; render();
+  };
+  var deleteBtn = document.getElementById("deleteBtn");
+  if(deleteBtn) deleteBtn.onclick = function(){ formDraft.confirmDelete=true; render(); };
+  var cancelDeleteBtn = document.getElementById("cancelDeleteBtn");
+  if(cancelDeleteBtn) cancelDeleteBtn.onclick = function(){ formDraft.confirmDelete=false; render(); };
+  var confirmDeleteBtn = document.getElementById("confirmDeleteBtn");
+  if(confirmDeleteBtn) confirmDeleteBtn.onclick = function(){
+    deleteEntry(formDraft.date, formDraft.id); formDraft=null; render();
+  };
+}
+
+/* =============================== INSIGHTS: AGGREGATION =============================== */
+function getInsightsDates(period){
+  var today = todayKey();
+
+  if(period==="custom"){
+    if(!state.customStartDate || !state.customEndDate) return [];
+    var start = dateFromKey(state.customStartDate);
+    var end = dateFromKey(state.customEndDate);
+    if(start>end) return [];
+
+    var customDates = [];
+    var customCur = start;
+    while(dateKey(customCur)<=dateKey(end)){
+      customDates.push(dateKey(customCur));
+      customCur = addDays(customCur,1);
+    }
+    return customDates;
+  }
+
+  if(period==="all"){
+    var loggedDates = Object.keys(state.logsByDate).sort();
+    if(loggedDates.length===0) return [];
+
+    var first = dateFromKey(loggedDates[0]);
+    var last = dateFromKey(loggedDates[loggedDates.length-1]);
+    var arr = [];
+    var cur = first;
+
+    while(dateKey(cur)<=dateKey(last)){
+      arr.push(dateKey(cur));
+      cur = addDays(cur,1);
+    }
+    return arr;
+  }
+
+  if(period==="month"){
+    var dt = dateFromKey(today);
+    var first = new Date(dt.getFullYear(), dt.getMonth(), 1);
+    var arr=[]; var cur=first;
+    while(dateKey(cur)<=today){ arr.push(dateKey(cur)); cur=addDays(cur,1); }
+    return arr;
+  }
+
+  var n = period==="7" ? 7 : period==="14" ? 14 : 30;
+  return lastNDateKeys(n, today);
+}
+function aggregateRange(dates){
+  var wasted=0, utilized=0, neutral=0;
+  var activityTotals = {};
+  var daily = dates.map(function(d){
+    var entries = state.logsByDate[d] || [];
+    var dw=0,du=0,dn=0;
+    entries.forEach(function(en){
+      var dur = en.end-en.start;
+      if(en.category==="wasted"){ dw+=dur; wasted+=dur; }
+      else if(en.category==="utilized"){ du+=dur; utilized+=dur; }
+      else { dn+=dur; neutral+=dur; }
+      if(!activityTotals[en.name]) activityTotals[en.name] = {wasted:0,utilized:0,neutral:0};
+      activityTotals[en.name][en.category] += dur;
+    });
+    return {date:d, wasted:dw/60, utilized:du/60, neutral:dn/60};
+  });
+  var topActivities = Object.keys(activityTotals).map(function(name){
+    var v = activityTotals[name];
+    var total = v.wasted+v.utilized+v.neutral;
+    var dominant = "wasted";
+    var best = -1;
+    ["wasted","utilized","neutral"].forEach(function(k){ if(v[k]>best){ best=v[k]; dominant=k; } });
+    return {name:name, hours: total/60, dominant:dominant};
+  }).sort(function(a,b){ return b.hours-a.hours; }).slice(0,8);
+  var totalMin = wasted+utilized+neutral;
+  var productivity = totalMin>0 ? (utilized/totalMin*100) : 0;
+  return {
+    wastedHrs: wasted/60, utilizedHrs: utilized/60, neutralHrs: neutral/60,
+    productivity: productivity, daily: daily, topActivities: topActivities
+  };
+}
+
+/* =============================== INSIGHTS: CHART BUILDERS (SVG) =============================== */
+function buildStackedBar(daily){
+  var W=300,H=180, padL=26,padR=6,padT=10,padB=20;
+  var plotW=W-padL-padR, plotH=H-padT-padB;
+  var maxTotal = Math.max.apply(null, [1].concat(daily.map(function(d){ return d.wasted+d.utilized+d.neutral; })));
+  var niceMax = Math.max(2, Math.ceil(maxTotal));
+  var n = Math.max(1, daily.length);
+  var slot = plotW/n;
+  var barW = Math.min(slot*0.55, 22);
+  var showEvery = n>10 ? Math.ceil(n/6) : 1;
+  var bars="", labels="";
+  daily.forEach(function(d,i){
+    var x = padL + i*slot + (slot-barW)/2;
+    var baseY = padT+plotH;
+    var hW=(d.wasted/niceMax)*plotH, hU=(d.utilized/niceMax)*plotH, hN=(d.neutral/niceMax)*plotH;
+    var tip = shortLabel(d.date)+" \u2014 Wasted "+d.wasted.toFixed(1)+"h \u00b7 Utilized "+d.utilized.toFixed(1)+"h \u00b7 Neutral "+d.neutral.toFixed(1)+"h";
+    bars += '<g data-tip="'+escapeAttr(tip)+'" class="chart-hit">'+
+      '<rect x="'+x+'" y="'+(baseY-hW)+'" width="'+barW+'" height="'+hW+'" fill="'+COLORS.wasted+'"/>'+
+      '<rect x="'+x+'" y="'+(baseY-hW-hU)+'" width="'+barW+'" height="'+hU+'" fill="'+COLORS.utilized+'"/>'+
+      '<rect x="'+x+'" y="'+(baseY-hW-hU-hN)+'" width="'+barW+'" height="'+hN+'" fill="'+COLORS.neutral+'"/>'+
+      '<rect x="'+x+'" y="'+padT+'" width="'+barW+'" height="'+plotH+'" fill="transparent"/>'+
+      '</g>';
+    if(i%showEvery===0 || i===n-1){
+      labels += '<text x="'+(x+barW/2)+'" y="'+(H-6)+'" text-anchor="middle" class="axis-label">'+shortLabel(d.date)+'</text>';
+    }
+  });
+  var gridlines = [0,0.5,1].map(function(f){
+    var y = padT + plotH*(1-f);
+    return '<line x1="'+padL+'" y1="'+y+'" x2="'+(W-padR)+'" y2="'+y+'" class="gridline-svg"/>'+
+      '<text x="'+(padL-4)+'" y="'+(y+3)+'" text-anchor="end" class="axis-label">'+(niceMax*f).toFixed(0)+'</text>';
+  }).join("");
+  return '<svg viewBox="0 0 '+W+' '+H+'" class="chart-svg">'+gridlines+bars+labels+'</svg>';
+}
+function buildLineChart(daily){
+  var W=300,H=170, padL=26,padR=6,padT=10,padB=20;
+  var plotW=W-padL-padR, plotH=H-padT-padB;
+  var maxVal = Math.max.apply(null, [1].concat(daily.reduce(function(a,d){ return a.concat([d.wasted,d.utilized,d.neutral]); },[])));
+  var niceMax = Math.max(1, Math.ceil(maxVal));
+  var n = daily.length;
+  var stepX = n>1 ? plotW/(n-1) : 0;
+  function xAt(i){ return padL + (n>1 ? i*stepX : plotW/2); }
+  function yAt(v){ return padT + plotH*(1-v/niceMax); }
+  function poly(key,color){
+    var pts = daily.map(function(d,i){ return xAt(i)+","+yAt(d[key]); }).join(" ");
+    return '<polyline points="'+pts+'" fill="none" stroke="'+color+'" stroke-width="2"/>';
+  }
+  var hits="";
+  daily.forEach(function(d,i){
+    var tip = shortLabel(d.date)+" \u2014 Wasted "+d.wasted.toFixed(1)+"h \u00b7 Utilized "+d.utilized.toFixed(1)+"h \u00b7 Neutral "+d.neutral.toFixed(1)+"h";
+    var w = n>1 ? stepX : plotW;
+    hits += '<g data-tip="'+escapeAttr(tip)+'" class="chart-hit">'+
+      '<rect x="'+(xAt(i)-w/2)+'" y="'+padT+'" width="'+w+'" height="'+plotH+'" fill="transparent"/>'+
+      '<circle cx="'+xAt(i)+'" cy="'+yAt(d.wasted)+'" r="2.5" fill="'+COLORS.wasted+'"/>'+
+      '<circle cx="'+xAt(i)+'" cy="'+yAt(d.utilized)+'" r="2.5" fill="'+COLORS.utilized+'"/>'+
+      '<circle cx="'+xAt(i)+'" cy="'+yAt(d.neutral)+'" r="2.5" fill="'+COLORS.neutral+'"/>'+
+      '</g>';
+  });
+  var showEvery = n>10?Math.ceil(n/6):1;
+  var labels="";
+  daily.forEach(function(d,i){
+    if(i%showEvery===0 || i===n-1){ labels += '<text x="'+xAt(i)+'" y="'+(H-6)+'" text-anchor="middle" class="axis-label">'+shortLabel(d.date)+'</text>'; }
+  });
+  var gridlines = [0,0.5,1].map(function(f){
+    var y = padT + plotH*(1-f);
+    return '<line x1="'+padL+'" y1="'+y+'" x2="'+(W-padR)+'" y2="'+y+'" class="gridline-svg"/>'+
+      '<text x="'+(padL-4)+'" y="'+(y+3)+'" text-anchor="end" class="axis-label">'+(niceMax*f).toFixed(0)+'</text>';
+  }).join("");
+  return '<svg viewBox="0 0 '+W+' '+H+'" class="chart-svg">'+gridlines+poly("wasted",COLORS.wasted)+poly("utilized",COLORS.utilized)+poly("neutral",COLORS.neutral)+hits+labels+'</svg>';
+}
+function polarToCartesian(cx,cy,r,angleDeg){
+  var a = (angleDeg-90)*Math.PI/180;
+  return { x: cx + r*Math.cos(a), y: cy + r*Math.sin(a) };
+}
+function arcPath(cx,cy,rOuter,rInner,startAngle,endAngle){
+  var so = polarToCartesian(cx,cy,rOuter,endAngle);
+  var eo = polarToCartesian(cx,cy,rOuter,startAngle);
+  var si = polarToCartesian(cx,cy,rInner,endAngle);
+  var ei = polarToCartesian(cx,cy,rInner,startAngle);
+  var largeArc = endAngle-startAngle>180 ? 1 : 0;
+  return "M "+so.x+" "+so.y+" A "+rOuter+" "+rOuter+" 0 "+largeArc+" 0 "+eo.x+" "+eo.y+
+    " L "+ei.x+" "+ei.y+" A "+rInner+" "+rInner+" 0 "+largeArc+" 1 "+si.x+" "+si.y+" Z";
+}
+function buildDonut(parts){
+  var total = parts.reduce(function(s,p){ return s+p.value; },0);
+  if(total<=0) return null;
+  var cx=70, cy=70, rOuter=62, rInner=38;
+  var visible = parts.filter(function(p){ return p.value>0; });
+  var angle=0, paths="";
+  visible.forEach(function(p){
+    var sweep = (p.value/total)*360;
+    var startAngle=angle;
+    var endAngle=angle+sweep-(visible.length>1?2:0);
+    endAngle = Math.max(startAngle+0.5, endAngle);
+    var active = state.pieActive===p.key;
+    var opacity = state.pieActive===null || active ? 1 : 0.35;
+    var tip = p.label+" \u2014 "+p.value.toFixed(1)+"h ("+((p.value/total)*100).toFixed(0)+"%)";
+    paths += '<path d="'+arcPath(cx,cy,rOuter,rInner,startAngle,endAngle)+'" fill="'+p.color+'" opacity="'+opacity+
+      '" data-tip="'+escapeAttr(tip)+'" data-pie="'+p.key+'" class="chart-hit pie-slice"/>';
+    angle += sweep;
+  });
+  return '<svg viewBox="0 0 140 140" class="chart-svg donut-svg">'+paths+'</svg>';
+}
+function buildHBars(items){
+  if(items.length===0) return null;
+  var W=300, rowH=26, H=items.length*rowH+10;
+  var labelW=88, padR=44;
+  var plotW = W-labelW-padR;
+  var maxV = Math.max.apply(null, [1].concat(items.map(function(i){ return i.hours; })));
+  var bars="";
+  items.forEach(function(it,i){
+    var y = 6+i*rowH;
+    var barW = (it.hours/maxV)*plotW;
+    var color = CATEGORY[it.dominant].color;
+    var tip = it.name+" \u2014 "+it.hours.toFixed(1)+"h";
+    bars += '<g data-tip="'+escapeAttr(tip)+'" class="chart-hit">'+
+      '<text x="'+(labelW-6)+'" y="'+(y+15)+'" text-anchor="end" class="axis-label hbar-label">'+escapeHtml(truncate(it.name,13))+'</text>'+
+      '<rect x="'+labelW+'" y="'+(y+4)+'" width="'+Math.max(barW,2)+'" height="14" rx="3" fill="'+color+'"/>'+
+      '<text x="'+(labelW+barW+6)+'" y="'+(y+15)+'" class="axis-label">'+it.hours.toFixed(1)+'h</text>'+
+      '<rect x="0" y="'+y+'" width="'+W+'" height="'+rowH+'" fill="transparent"/>'+
+      '</g>';
+  });
+  return '<svg viewBox="0 0 '+W+' '+H+'" class="chart-svg" style="height:'+H+'px">'+bars+'</svg>';
+}
+function emptyChartHtml(){ return '<div class="empty-chart">No data in this period yet.</div>'; }
+function statCard(label,value,color,sub){
+  return '<div class="statcard"><div class="statcard-top"><span class="dot" style="background:'+color+'"></span>'+
+    '<span class="statcard-label">'+label+'</span></div><div class="statcard-val">'+value+'</div>'+
+    (sub?'<div class="statcard-sub">'+sub+'</div>':'')+'</div>';
+}
+
+/* =============================== RENDER: INSIGHTS PAGE =============================== */
+function renderInsightsPage(){
+  var container = document.getElementById("page");
+  var dates = getInsightsDates(state.period);
+  var agg = aggregateRange(dates);
+  var pieParts = [
+    {key:"wasted", label:"Wasted", value:agg.wastedHrs, color:COLORS.wasted},
+    {key:"utilized", label:"Utilized", value:agg.utilizedHrs, color:COLORS.utilized},
+    {key:"neutral", label:"Neutral", value:agg.neutralHrs, color:COLORS.neutral}
+  ];
+  var totalAll = agg.wastedHrs+agg.utilizedHrs+agg.neutralHrs;
+
+  var periodOptions = [{v:"7",l:"7 Days"},{v:"14",l:"14 Days"},{v:"month",l:"This Month"},{v:"all",l:"All"},{v:"custom",l:"Custom"}];
+  var periodSeg = periodOptions.map(function(o){
+    return '<button class="seg-btn '+(state.period===o.v?"seg-active":"")+'" data-period="'+o.v+'">'+o.l+'</button>';
+  }).join("");
+
+  var customRangePanel =
+    '<div class="custom-range-panel '+(state.period==="custom"?"visible":"")+'" id="customRangePanel">'+
+      '<div class="custom-range-row">'+
+        '<div class="custom-range-field">'+
+          '<label class="custom-range-label" for="customStartDate">From</label>'+
+          '<input class="custom-date-input" type="date" id="customStartDate" value="'+escapeAttr(state.customStartDate)+'" />'+
+        '</div>'+
+        '<div class="custom-range-field">'+
+          '<label class="custom-range-label" for="customEndDate">To</label>'+
+          '<input class="custom-date-input" type="date" id="customEndDate" value="'+escapeAttr(state.customEndDate)+'" />'+
+        '</div>'+
+      '</div>'+
+      (state.customRangeError ? '<div class="custom-range-error">'+escapeHtml(state.customRangeError)+'</div>' :
+        '<div class="custom-range-hint">Choose both dates to view insights for your own time frame.</div>')+
+    '</div>';
+
+  var statCards = '<div class="statgrid">'+
+    statCard("Wasted", agg.wastedHrs.toFixed(1)+"h", COLORS.wasted)+
+    statCard("Utilized", agg.utilizedHrs.toFixed(1)+"h", COLORS.utilized)+
+    statCard("Neutral", agg.neutralHrs.toFixed(1)+"h", COLORS.neutral)+
+    statCard("Productivity", agg.productivity.toFixed(0)+"%", COLORS.neutral, "Utilized \u00f7 total logged")+
+    '</div>';
+
+  var donut = totalAll>0 ? buildDonut(pieParts) : null;
+  var hbars = agg.topActivities.length>0 ? buildHBars(agg.topActivities) : null;
+
+  var legendHtml = pieParts.map(function(p){
+    var pct = totalAll>0 ? ((p.value/totalAll)*100).toFixed(0) : 0;
+    var dim = state.pieActive!==null && state.pieActive!==p.key;
+    return '<div class="legend-row '+(dim?"legend-dim":"")+'" data-pielegend="'+p.key+'">'+
+      '<span class="dot" style="background:'+p.color+'"></span>'+
+      '<span class="legend-name">'+p.label+'</span>'+
+      '<span class="legend-pct">'+pct+'%</span></div>';
+  }).join("");
+
+  container.innerHTML =
+    '<div class="section-row"><span class="section-label">Time Period</span></div>'+
+    '<div class="segmented seg-wrap" id="periodSeg">'+periodSeg+'</div>'+
+    customRangePanel+
+    statCards+
+    '<div class="chartcard"><div class="chartcard-title">Daily Breakdown</div>'+
+      (totalAll>0 ? buildStackedBar(agg.daily) : emptyChartHtml())+'</div>'+
+    '<div class="chartcard"><div class="chartcard-title">Trends</div>'+
+      (totalAll>0 ? buildLineChart(agg.daily) : emptyChartHtml())+'</div>'+
+    '<div class="chartcard"><div class="chartcard-title">Category Distribution</div>'+
+      (donut ? '<div class="donut-row"><div class="donut-wrap">'+donut+'</div><div class="legend-col">'+legendHtml+'</div></div>' : emptyChartHtml())+
+    '</div>'+
+    '<div class="chartcard"><div class="chartcard-title">Top Activities</div>'+
+      (hbars ? hbars : emptyChartHtml())+'</div>';
+
+  container.querySelectorAll("[data-period]").forEach(function(btn){
+    btn.onclick = function(){
+      var nextPeriod = btn.getAttribute("data-period");
+      state.period = nextPeriod;
+      state.pieActive = null;
+      state.customRangeError = "";
+
+      if(nextPeriod==="custom"){
+        var allDates = Object.keys(state.logsByDate).sort();
+        if(!state.customStartDate){
+          state.customStartDate = allDates.length ? allDates[0] : todayKey();
+        }
+        if(!state.customEndDate){
+          state.customEndDate = todayKey();
+        }
+      }
+
+      render();
+    };
+  });
+
+  var customStartInput = document.getElementById("customStartDate");
+  var customEndInput = document.getElementById("customEndDate");
+
+  function updateCustomRange(){
+    state.customStartDate = customStartInput ? customStartInput.value : state.customStartDate;
+    state.customEndDate = customEndInput ? customEndInput.value : state.customEndDate;
+    state.customRangeError = "";
+
+    if(state.customStartDate && state.customEndDate && state.customStartDate>state.customEndDate){
+      state.customRangeError = "From date must be on or before To date.";
+    }
+
+    state.pieActive = null;
+    render();
+  }
+
+  if(customStartInput) customStartInput.onchange = updateCustomRange;
+  if(customEndInput) customEndInput.onchange = updateCustomRange;
+
+  container.querySelectorAll("[data-pielegend]").forEach(function(el){
+    el.onclick = function(){
+      var k = el.getAttribute("data-pielegend");
+      state.pieActive = state.pieActive===k ? null : k;
+      render();
+    };
+  });
+  container.querySelectorAll("[data-pie]").forEach(function(el){
+    el.addEventListener("click", function(){
+      var k = el.getAttribute("data-pie");
+      state.pieActive = state.pieActive===k ? null : k;
+      render();
+    });
+  });
+}
+</script>
+
+<style id="timeforge-global-theme-timelog">
+  .theme-control .theme-label,
+  .theme-control .theme-switch{display:none !important;}
+</style>
+<script>
+window.addEventListener("message", function(e){
+  if(!e.data || e.data.type !== "TIMEFORGE_THEME") return;
+  var theme = e.data.theme === "light" ? "light" : "dark";
+  try{
+    if(typeof state !== "undefined") state.theme = theme;
+    if(typeof applyTheme === "function") applyTheme(theme);
+    localStorage.setItem("timelog:theme:v1", theme);
+    if(window.TFAuth) TFAuth.pushTimelogTheme(theme);
+    if(typeof renderTopbar === "function") renderTopbar();
+  }catch(err){}
+});
+</script>
+
+</body>
+</html>

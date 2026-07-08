@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1013">
+<title>TimeForge — TimeLog + Habit Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="shared/supabase-client.js"></script>
+<style>
+:root{
+  --bg:#0E1013;--surface:#171A20;--surface2:#1F232B;--border:#2B303A;
+  --text:#F1F2F4;--muted:#9BA1AC;--gold:#E3B341;--blue:#4C7EFF;
+}
+:root[data-theme="light"]{
+  --bg:#F3F5F8;--surface:#FFFFFF;--surface2:#F7F8FA;--border:#D7DCE3;
+  --text:#171A20;--muted:#5F6773;--gold:#C89524;--blue:#4C7EFF;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:Arial,sans-serif}
+#app{width:100%;height:100dvh;display:flex;flex-direction:column;background:var(--bg)}
+#shellTop{
+  height:56px;flex:0 0 56px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 16px;background:var(--surface);border-bottom:1px solid var(--border);z-index:10
+}
+.brand{font-size:18px;font-weight:800;color:var(--text);letter-spacing:.1px}
+.brand small{display:block;font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:2px}
+.appSwitcher{position:relative}
+.brandButton{border:0;background:transparent;padding:5px 7px 5px 0;display:flex;align-items:center;gap:7px;cursor:pointer;text-align:left}
+.brandChevron{width:16px;height:16px;color:var(--muted);transition:transform .2s ease}
+.brandButton[aria-expanded="true"] .brandChevron{transform:rotate(180deg)}
+.appDropdown{
+  position:absolute;top:calc(100% + 9px);left:0;width:min(310px,calc(100vw - 32px));
+  padding:7px;background:var(--surface);border:1px solid var(--border);border-radius:15px;
+  box-shadow:0 18px 45px rgba(0,0,0,.42);opacity:0;visibility:hidden;
+  transform:translateY(-6px) scale(.98);transform-origin:top left;
+  transition:opacity .18s ease,transform .18s ease,visibility .18s;z-index:100
+}
+.appDropdown.open{opacity:1;visibility:visible;transform:translateY(0) scale(1)}
+.appDropItem{
+  width:100%;display:grid;grid-template-columns:38px 1fr 20px;align-items:center;gap:10px;
+  border:0;background:transparent;color:var(--text);padding:10px;border-radius:11px;
+  cursor:pointer;text-align:left
+}
+.appDropItem:hover,.appDropItem:focus-visible{background:var(--surface2);outline:none}
+.dropIcon{width:36px;height:36px;border-radius:10px;background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--gold)}
+.dropIcon svg{width:19px;height:19px}
+.appDropItem strong{display:block;font-size:13px}
+.appDropItem small{display:block;margin-top:3px;color:var(--muted);font-size:10px}
+.dropCheck{color:var(--gold);font-weight:800;opacity:0}
+.appDropItem.active .dropCheck{opacity:1}
+.modeBadge{font-size:11px;font-weight:700;color:var(--gold);padding:6px 9px;border:1px solid var(--border);border-radius:999px;background:var(--surface2)}
+.accountChip{display:none;align-items:center;gap:8px}
+.accountChip.visible{display:flex}
+.accountEmail{font-size:11.5px;color:var(--muted);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.signOutBtn{
+  font-size:11px;font-weight:700;color:var(--muted);padding:6px 10px;border:1px solid var(--border);
+  border-radius:999px;background:var(--surface2);cursor:pointer;
+}
+.signOutBtn:hover{color:var(--text);border-color:var(--muted)}
+@media (max-width:520px){ .accountEmail{display:none} }
+#workspace{
+  flex:1;min-height:0;background:var(--bg);display:flex;align-items:center;justify-content:center;
+  padding:24px;color:var(--text);text-align:center
+}
+.launchPanel{max-width:420px}
+.launchPanel h1{font-size:22px;margin:0 0 8px}
+.launchPanel p{margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.5}
+.launchActions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.launchActions button{
+  border:1px solid var(--border);background:var(--surface2);color:var(--text);
+  border-radius:12px;padding:11px 14px;font-weight:800;cursor:pointer
+}
+.launchActions button.primary{background:var(--gold);border-color:var(--gold);color:#171A20}
+.topActions{display:flex;align-items:center;gap:9px}
+.globalThemeBtn{
+  width:38px;height:38px;border-radius:11px;border:1px solid var(--border);
+  background:var(--surface2);color:var(--text);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:background-color .35s ease,color .35s ease,border-color .35s ease,transform .15s ease;
+}
+.globalThemeBtn:active{transform:scale(.94)}
+.globalThemeBtn svg{width:18px;height:18px}
+.globalThemeBtn .sunIcon{display:none}
+:root[data-theme="light"] .globalThemeBtn .moonIcon{display:none}
+:root[data-theme="light"] .globalThemeBtn .sunIcon{display:block}
+html,body,#app,#shellTop,.appDropdown,.appDropItem,.dropIcon,.modeBadge{
+  transition:background-color .45s ease,color .45s ease,border-color .45s ease,box-shadow .45s ease;
+}
+@media (max-width:390px){
+  .modeBadge{display:none}
+  #shellTop{padding-left:12px;padding-right:12px}
+}
+@media (min-width:900px){
+  #app{max-width:1400px;margin:0 auto;border-left:1px solid var(--border);border-right:1px solid var(--border)}
+  #shellTop{height:60px;flex-basis:60px}
+}
+</style>
+</head>
+<body>
+<!--
+  This is the single top-level entry point for the whole project.
+  It connects the two "apps": Timelog.html (TimeLog) and ember.html
+  (Ember habit tracker). Each of those is itself a small shell that
+  connects its own set of real, standalone pages:
+
+    index.html
+    ├─ Timelog.html   (TimeLog app shell)
+    │   ├─ logs.html       (daily ledger / timeline)
+    │   └─ insights.html   (TimeLog charts)
+    └─ ember.html     (Ember app shell)
+        ├─ today.html          (today's habits)
+        ├─ History.html        (browse any past day)
+        └─ habit-insights.html (habit charts)
+
+  Shared code lives in /shared so both apps' pages can reuse the same
+  constants/helpers/CSS instead of duplicating them.
+-->
+<div id="app">
+  <header id="shellTop">
+    <div class="topActions">
+    <div class="appSwitcher">
+      <button class="brand brandButton" id="brandSwitcherBtn" type="button" aria-expanded="false" aria-controls="appDropdown">
+        <span>TimeForge<small>time + habit system</small></span>
+        <svg class="brandChevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="appDropdown" id="appDropdown" role="menu">
+        <button class="appDropItem active" type="button" data-switch-app="time" role="menuitem">
+          <span class="dropIcon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+          </span>
+          <span><strong>TimeLog</strong><small>Track and analyze your time</small></span>
+          <span class="dropCheck">✓</span>
+        </button>
+        <button class="appDropItem" type="button" data-switch-app="habit" role="menuitem">
+          <span class="dropIcon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l4 4L19 6"/><path d="M5 6h5M5 18h14"/></svg>
+          </span>
+          <span><strong>Habit Tracker</strong><small>Build and manage daily habits</small></span>
+          <span class="dropCheck">✓</span>
+        </button>
+      </div>
+    </div>
+    <button class="globalThemeBtn" id="globalThemeBtn" type="button" aria-label="Toggle light and dark theme" title="Toggle theme">
+      <svg class="moonIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1111.2 3 7 7 0 0021 12.8z"/></svg>
+      <svg class="sunIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg>
+    </button>
+    <div class="accountChip" id="accountChip">
+      <span class="accountEmail" id="accountEmail"></span>
+      <button class="signOutBtn" id="signOutBtn" type="button">Sign out</button>
+    </div>
+    </div>
+    <div class="modeBadge" id="modeBadge">TimeLog</div>
+  </header>
+
+  <main id="workspace">
+    <div class="launchPanel">
+      <h1>Opening TimeForge</h1>
+      <p>If this page does not move automatically, open one of the apps below.</p>
+      <div class="launchActions">
+        <button class="primary" type="button" data-switch-app="time">Open TimeLog</button>
+        <button type="button" data-switch-app="habit">Open Habit Tracker</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+(async function guardAndShowAccount(){
+  if(!window.TFAuth || !TFAuth.isConfigured()) return; // running local-only, no accounts yet
+  var session = await TFAuth.requireAuth();
+  if(!session) return; // redirecting to auth.html
+  var chip = document.getElementById("accountChip");
+  document.getElementById("accountEmail").textContent = session.user.email || "";
+  chip.classList.add("visible");
+  document.getElementById("signOutBtn").addEventListener("click", function(){
+    TFAuth.signOut();
+  });
+})();
+
+const routes = {time:"Timelog.html", habit:"ember.html"};
+const labels = {time:"TimeLog", habit:"Habit Tracker"};
+const badge = document.getElementById("modeBadge");
+const globalThemeBtn = document.getElementById("globalThemeBtn");
+let globalTheme = "dark";
+
+function broadcastTheme(theme){
+  try{ localStorage.setItem("timeforge:global-theme", theme); }catch(e){}
+}
+
+function applyGlobalTheme(theme, persist=true){
+  globalTheme = theme === "light" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", globalTheme);
+  document.querySelector('meta[name="theme-color"]').setAttribute(
+    "content", globalTheme === "dark" ? "#0E1013" : "#F3F5F8"
+  );
+  if(persist){
+    try{ localStorage.setItem("timeforge:global-theme", globalTheme); }catch(e){}
+  }
+  broadcastTheme(globalTheme);
+}
+
+try{
+  globalTheme = localStorage.getItem("timeforge:global-theme") || "dark";
+}catch(e){}
+applyGlobalTheme(globalTheme, false);
+
+globalThemeBtn.addEventListener("click", function(){
+  applyGlobalTheme(globalTheme === "dark" ? "light" : "dark");
+});
+
+const switcherBtn = document.getElementById("brandSwitcherBtn");
+const appDropdown = document.getElementById("appDropdown");
+
+function closeAppDropdown(){
+  appDropdown.classList.remove("open");
+  switcherBtn.setAttribute("aria-expanded","false");
+}
+
+function syncDropdown(target){
+  document.querySelectorAll(".appDropItem").forEach(item => {
+    item.classList.toggle("active", item.dataset.switchApp === target);
+  });
+}
+
+function switchApp(target){
+  if(!routes[target]) return;
+  badge.textContent = labels[target];
+  syncDropdown(target);
+  try{ localStorage.setItem("timeforge:last-app", target); }catch(e){}
+  window.location.href = routes[target];
+}
+
+switcherBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const willOpen = !appDropdown.classList.contains("open");
+  appDropdown.classList.toggle("open", willOpen);
+  switcherBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+});
+
+document.querySelectorAll(".appDropItem").forEach(item => {
+  item.addEventListener("click", () => {
+    switchApp(item.dataset.switchApp);
+    closeAppDropdown();
+  });
+});
+
+document.addEventListener("click", (e) => {
+  if(!e.target.closest(".appSwitcher")) closeAppDropdown();
+});
+
+document.addEventListener("keydown", (e) => {
+  if(e.key === "Escape") closeAppDropdown();
+});
+
+try{
+  const saved = localStorage.getItem("timeforge:last-app");
+  window.setTimeout(function(){
+    switchApp(saved && routes[saved] ? saved : "time");
+  }, 250);
+}catch(e){
+  switchApp("time");
+}
+</script>
+</body>
+</html>
